@@ -1,0 +1,428 @@
+<div class="container-fluid px-4 py-4">
+  <!-- Back Button & Breadcrumbs -->
+  <div class="mb-3 d-flex align-items-center justify-content-between">
+    <a routerLink="/projects"
+      class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-2">
+      <i class="bi bi-arrow-left"></i> Back to Projects
+    </a>
+
+    <div class="btn-group btn-group-sm">
+      <button class="btn btn-outline-primary" [class.active]="viewMode() === 'board'" (click)="setViewMode('board')">
+        <i class="bi bi-kanban"></i> Kanban Board
+      </button>
+      <button class="btn btn-outline-primary" [class.active]="viewMode() === 'list'" (click)="setViewMode('list')">
+        <i class="bi bi-list-task"></i> List View
+      </button>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
+      <span class="visually-hidden">Loading project...</span>
+    </div>
+    <div class="text-muted mt-2 fw-medium">Loading project details & tasks...</div>
+  </div>
+  } @else if (errorMessage()) {
+  <div class="alert alert-danger d-flex align-items-center gap-3 rounded-3 shadow-sm mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+    <div>
+      <h6 class="mb-0 fw-bold">Error</h6>
+      <div>{{ errorMessage() }}</div>
+    </div>
+    <a routerLink="/projects" class="btn btn-sm btn-outline-danger ms-auto">Return to Projects</a>
+  </div>
+  } @else if (project()) {
+  <!-- Project Header Banner -->
+  <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
+    <div class="card-body p-4">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-primary px-2 py-1 rounded-2">Project #{{ project()?.id }}</span>
+            <span class="text-muted fs-7">Created on {{ project()?.createdAt | date: 'mediumDate' }}</span>
+          </div>
+          <h2 class="fw-bold text-dark mb-2">{{ project()?.name }}</h2>
+          <p class="text-muted mb-3 fs-6">{{ project()?.description || 'No description provided for this project.' }}
+          </p>
+
+          <!-- Progress bar -->
+          <div class="max-w-lg">
+            <div class="d-flex justify-content-between fs-7 fw-semibold mb-1">
+              <span>Completion Progress</span>
+              <span class="text-primary">{{ progressPercentage() }}% ({{ completedCount() }}/{{ totalTaskCount() }}
+                Done)</span>
+            </div>
+            <div class="progress" style="height: 10px;">
+              <div class="progress-bar bg-success rounded-pill" role="progressbar"
+                [style.width.%]="progressPercentage()" [attr.aria-valuenow]="progressPercentage()" aria-valuemin="0"
+                aria-valuemax="100"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4 d-flex justify-content-lg-end align-items-center gap-2">
+          <button class="btn btn-primary px-3 d-flex align-items-center gap-2 shadow-sm"
+            (click)="openCreateTaskModal('ToDo')">
+            <i class="bi bi-plus-lg"></i>
+            <span>Add New Task</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters & Search Toolbar -->
+  <div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-body p-3">
+      <div class="row align-items-center g-3">
+        <!-- Status Filter Tabs -->
+        <div class="col-md-7">
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm rounded-pill px-3" [class.btn-dark]="statusFilter() === 'All'"
+              [class.btn-outline-secondary]="statusFilter() !== 'All'" (click)="onFilterChange('All')">
+              All Statuses ({{ totalTaskCount() }})
+            </button>
+
+            <button type="button" class="btn btn-sm rounded-pill px-3" [class.btn-warning]="statusFilter() === 'ToDo'"
+              [class.btn-outline-secondary]="statusFilter() !== 'ToDo'" (click)="onFilterChange('ToDo')">
+              <i class="bi bi-circle-fill text-warning fs-8 me-1"></i> To Do ({{ todoTasks().length }})
+            </button>
+
+            <button type="button" class="btn btn-sm rounded-pill px-3"
+              [class.btn-info]="statusFilter() === 'InProgress'"
+              [class.btn-outline-secondary]="statusFilter() !== 'InProgress'" (click)="onFilterChange('InProgress')">
+              <i class="bi bi-circle-fill text-info fs-8 me-1"></i> In Progress ({{ inProgressTasks().length }})
+            </button>
+
+            <button type="button" class="btn btn-sm rounded-pill px-3" [class.btn-success]="statusFilter() === 'Done'"
+              [class.btn-outline-secondary]="statusFilter() !== 'Done'" (click)="onFilterChange('Done')">
+              <i class="bi bi-circle-fill text-success fs-8 me-1"></i> Done ({{ doneTasks().length }})
+            </button>
+          </div>
+        </div>
+
+        <!-- Task Search Box -->
+        <div class="col-md-5">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light border-end-0">
+              <i class="bi bi-search text-muted"></i>
+            </span>
+            <input type="text" class="form-control bg-light border-start-0 ps-0"
+              placeholder="Search tasks in this project..." [value]="searchQuery()" (input)="onSearchChange($event)" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KANBAN BOARD VIEW -->
+  @if (viewMode() === 'board') {
+  <div class="row g-4">
+    <!-- TO DO COLUMN -->
+    <div class="col-12 col-md-4">
+      <div class="column-container bg-light-subtle rounded-3 p-3 border border-secondary border-opacity-10 h-100">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-warning border-2">
+          <div class="d-flex align-items-center gap-2">
+            <span
+              class="badge bg-warning text-dark rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
+              style="width:24px; height:24px;">
+              <i class="bi bi-list-task fs-8"></i>
+            </span>
+            <h6 class="fw-bold mb-0 text-uppercase tracking-wider">To Do</h6>
+            <span
+              class="badge bg-warning-subtle text-warning border border-warning border-opacity-25 rounded-pill px-2">
+              {{ todoTasks().length }}
+            </span>
+          </div>
+          <button class="btn btn-sm btn-light border-0 text-muted hover-dark" (click)="openCreateTaskModal('ToDo')"
+            title="Add Task to To Do">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+        </div>
+
+        <div class="task-list-column d-flex flex-column gap-3">
+          @for (task of todoTasks(); track task.id) {
+          <ng-container *ngTemplateOutlet="taskCardTemplate; context: { $implicit: task }"></ng-container>
+          } @empty {
+          <div class="text-center py-4 text-muted border border-dashed rounded-3 bg-white">
+            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+            <span class="fs-8">No tasks in To Do</span>
+          </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- IN PROGRESS COLUMN -->
+    <div class="col-12 col-md-4">
+      <div class="column-container bg-light-subtle rounded-3 p-3 border border-secondary border-opacity-10 h-100">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-info border-2">
+          <div class="d-flex align-items-center gap-2">
+            <span
+              class="badge bg-info text-white rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
+              style="width:24px; height:24px;">
+              <i class="bi bi-arrow-repeat fs-8"></i>
+            </span>
+            <h6 class="fw-bold mb-0 text-uppercase tracking-wider">In Progress</h6>
+            <span class="badge bg-info-subtle text-info border border-info border-opacity-25 rounded-pill px-2">
+              {{ inProgressTasks().length }}
+            </span>
+          </div>
+          <button class="btn btn-sm btn-light border-0 text-muted hover-dark"
+            (click)="openCreateTaskModal('InProgress')" title="Add Task to In Progress">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+        </div>
+
+        <div class="task-list-column d-flex flex-column gap-3">
+          @for (task of inProgressTasks(); track task.id) {
+          <ng-container *ngTemplateOutlet="taskCardTemplate; context: { $implicit: task }"></ng-container>
+          } @empty {
+          <div class="text-center py-4 text-muted border border-dashed rounded-3 bg-white">
+            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+            <span class="fs-8">No tasks in progress</span>
+          </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- DONE COLUMN -->
+    <div class="col-12 col-md-4">
+      <div class="column-container bg-light-subtle rounded-3 p-3 border border-secondary border-opacity-10 h-100">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-success border-2">
+          <div class="d-flex align-items-center gap-2">
+            <span
+              class="badge bg-success text-white rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
+              style="width:24px; height:24px;">
+              <i class="bi bi-check-lg fs-8"></i>
+            </span>
+            <h6 class="fw-bold mb-0 text-uppercase tracking-wider">Done</h6>
+            <span
+              class="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill px-2">
+              {{ doneTasks().length }}
+            </span>
+          </div>
+          <button class="btn btn-sm btn-light border-0 text-muted hover-dark" (click)="openCreateTaskModal('Done')"
+            title="Add Task to Done">
+            <i class="bi bi-plus-lg"></i>
+          </button>
+        </div>
+
+        <div class="task-list-column d-flex flex-column gap-3">
+          @for (task of doneTasks(); track task.id) {
+          <ng-container *ngTemplateOutlet="taskCardTemplate; context: { $implicit: task }"></ng-container>
+          } @empty {
+          <div class="text-center py-4 text-muted border border-dashed rounded-3 bg-white">
+            <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+            <span class="fs-8">No completed tasks yet</span>
+          </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  } @else {
+  <!-- LIST VIEW -->
+  <div class="card border-0 shadow-sm rounded-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" class="ps-4">Task Title & Description</th>
+            <th scope="col">Status</th>
+            <th scope="col">Due Date</th>
+            <th scope="col" class="text-end pe-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (task of filteredTasks(); track task.id) {
+          <tr>
+            <td class="ps-4 py-3">
+              <div class="fw-bold text-dark" [class.text-decoration-line-through]="task.status === 'Done'">
+                {{ task.title }}
+              </div>
+              <div class="text-muted fs-8 text-truncate" style="max-width: 400px;">
+                {{ task.description || 'No description' }}
+              </div>
+            </td>
+            <td>
+              <div class="dropdown">
+                <button class="btn btn-sm dropdown-toggle rounded-pill px-3"
+                  [class.btn-warning]="task.status === 'ToDo'" [class.btn-info]="task.status === 'InProgress'"
+                  [class.btn-success]="task.status === 'Done'" type="button" data-bs-toggle="dropdown">
+                  {{ task.status }}
+                </button>
+                <ul class="dropdown-menu shadow border-0">
+                  <li><a class="dropdown-item" (click)="changeTaskStatus(task, 'ToDo')"><i
+                        class="bi bi-circle text-warning me-2"></i> ToDo</a></li>
+                  <li><a class="dropdown-item" (click)="changeTaskStatus(task, 'InProgress')"><i
+                        class="bi bi-arrow-repeat text-info me-2"></i> InProgress</a></li>
+                  <li><a class="dropdown-item" (click)="changeTaskStatus(task, 'Done')"><i
+                        class="bi bi-check-circle text-success me-2"></i> Done</a></li>
+                </ul>
+              </div>
+            </td>
+            <td>
+              @if (task.dueDate) {
+              <span class="fs-7" [class.text-danger]="isOverdue(task.dueDate) && task.status !== 'Done'"
+                [class.fw-bold]="isOverdue(task.dueDate) && task.status !== 'Done'">
+                <i class="bi bi-calendar-event me-1"></i>
+                {{ task.dueDate | date: 'shortDate' }}
+              </span>
+              } @else {
+              <span class="text-muted fs-8">No due date</span>
+              }
+            </td>
+            <td class="text-end pe-4">
+              <button class="btn btn-sm btn-outline-secondary rounded-2 me-1" (click)="openEditTaskModal(task)">
+                <i class="bi bi-pencil-fill"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-danger rounded-2" (click)="deleteTask(task)">
+                <i class="bi bi-trash-fill"></i>
+              </button>
+            </td>
+          </tr>
+          } @empty {
+          <tr>
+            <td colspan="4" class="text-center py-4 text-muted">
+              No tasks found in this view.
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  }
+  }
+</div>
+
+<!-- TASK CARD REUSABLE TEMPLATE -->
+<ng-template #taskCardTemplate let-task>
+  <div class="card border-0 shadow-sm task-card rounded-3 p-3 bg-white border-start border-4"
+    [class.border-warning]="task.status === 'ToDo'" [class.border-info]="task.status === 'InProgress'"
+    [class.border-success]="task.status === 'Done'">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <h6 class="fw-bold mb-0 text-dark lh-sm" [class.text-decoration-line-through]="task.status === 'Done'">
+        {{ task.title }}
+      </h6>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-link text-muted p-0 border-0" type="button" data-bs-toggle="dropdown"
+          aria-expanded="false">
+          <i class="bi bi-three-dots-vertical"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 fs-7">
+          <li><button class="dropdown-item" (click)="openEditTaskModal(task)"><i
+                class="bi bi-pencil me-2 text-primary"></i> Edit Task</button></li>
+          <li>
+            <hr class="dropdown-divider">
+          </li>
+          <li><button class="dropdown-item text-danger" (click)="deleteTask(task)"><i class="bi bi-trash me-2"></i>
+              Delete Task</button></li>
+        </ul>
+      </div>
+    </div>
+
+    @if (task.description) {
+    <p class="text-muted fs-8 mb-3 task-desc-clamp">{{ task.description }}</p>
+    }
+
+    <div class="d-flex align-items-center justify-content-between pt-2 border-top border-light mt-auto">
+      <!-- Quick Status Switcher -->
+      <div class="btn-group btn-group-xs gap-1">
+        <button type="button" class="btn btn-xs rounded-pill border px-2 py-1 fs-8"
+          [class.btn-warning]="task.status === 'ToDo'" [class.btn-light]="task.status !== 'ToDo'"
+          (click)="changeTaskStatus(task, 'ToDo')" title="Move to ToDo">
+          ToDo
+        </button>
+        <button type="button" class="btn btn-xs rounded-pill border px-2 py-1 fs-8"
+          [class.btn-info]="task.status === 'InProgress'" [class.btn-light]="task.status !== 'InProgress'"
+          (click)="changeTaskStatus(task, 'InProgress')" title="Move to InProgress">
+          InProg
+        </button>
+        <button type="button" class="btn btn-xs rounded-pill border px-2 py-1 fs-8"
+          [class.btn-success]="task.status === 'Done'" [class.btn-light]="task.status !== 'Done'"
+          (click)="changeTaskStatus(task, 'Done')" title="Move to Done">
+          Done
+        </button>
+      </div>
+
+      <!-- Due Date -->
+      @if (task.dueDate) {
+      <span class="fs-8 text-nowrap" [class.text-danger]="isOverdue(task.dueDate) && task.status !== 'Done'"
+        [class.fw-bold]="isOverdue(task.dueDate) && task.status !== 'Done'">
+        <i class="bi bi-clock me-1"></i>
+        {{ task.dueDate | date: 'shortDate' }}
+      </span>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- Create / Edit Task Modal -->
+@if (showTaskModal()) {
+<div class="modal fade show d-block backdrop-blur" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.5);">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header bg-light border-0 py-3 px-4 rounded-top-4">
+        <h5 class="modal-title fw-bold">
+          <i class="bi" [class.bi-file-earmark-plus]="!isEditingTask()" [class.bi-pencil-square]="isEditingTask()"></i>
+          {{ isEditingTask() ? 'Edit Task' : 'Add New Task' }}
+        </h5>
+        <button type="button" class="btn-close" (click)="closeTaskModal()"></button>
+      </div>
+
+      <form [formGroup]="taskForm" (ngSubmit)="onSubmitTask()">
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label for="taskTitle" class="form-label fw-semibold">Task Title <span class="text-danger">*</span></label>
+            <input type="text" id="taskTitle" class="form-control" placeholder="e.g. Implement API Endpoint"
+              formControlName="title"
+              [class.is-invalid]="taskForm.get('title')?.touched && taskForm.get('title')?.invalid" />
+            @if (taskForm.get('title')?.touched && taskForm.get('title')?.hasError('required')) {
+            <div class="invalid-feedback">Task title is required.</div>
+            }
+          </div>
+
+          <div class="mb-3">
+            <label for="taskDescription" class="form-label fw-semibold">Description</label>
+            <textarea id="taskDescription" class="form-control" rows="3"
+              placeholder="Provide detailed instructions or specs..." formControlName="description"></textarea>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="taskStatus" class="form-label fw-semibold">Status <span class="text-danger">*</span></label>
+              <select id="taskStatus" class="form-select" formControlName="status">
+                <option value="ToDo">To Do</option>
+                <option value="InProgress">In Progress</option>
+                <option value="Done">Done</option>
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label for="taskDueDate" class="form-label fw-semibold">Due Date</label>
+              <input type="date" id="taskDueDate" class="form-control" formControlName="dueDate" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light border-0 py-3 px-4 rounded-bottom-4">
+          <button type="button" class="btn btn-light px-4" (click)="closeTaskModal()" [disabled]="isSubmittingTask()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary px-4 d-flex align-items-center gap-2"
+            [disabled]="isSubmittingTask() || taskForm.invalid">
+            @if (isSubmittingTask()) {
+            <span class="spinner-border spinner-border-sm" role="status"></span>
+            }
+            <span>{{ isEditingTask() ? 'Save Task' : 'Add Task' }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+}

@@ -1,0 +1,35 @@
+<nav
+    class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm border-bottom border-secondary border-opacity-25">
+    <div class="container-fluid px-4">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" routerLink="/projects">
+            <div class="bg-primary text-white rounded-3 p-2 d-flex align-items-center justify-content-center"
+                style="width: 38px; height: 38px;">
+                <i class="bi bi-kanban-fill fs-5"></i>
+            </div>
+            <span class="tracking-tight text-white fs-5">TaskFlow Pro</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarContent">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
+                <li class="nav-item">
+                    <a class="nav-link px-3 rounded-2 fw-medium d-flex align-items-center gap-2" routerLink="/projects"
+                        routerLinkActive="active bg-primary text-white">
+                        <i class="bi bi-folder-fill"></i>
+                        <span>Projects</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link px-3 rounded-2 fw-medium d-flex align-items-center gap-2" routerLink="/tasks"
+                        routerLinkActive="active bg-primary text-white">
+                        <i class="bi bi-check2-square"></i>
+                        <span>All Tasks</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
